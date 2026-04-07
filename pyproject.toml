@@ -1,0 +1,40 @@
+[project]
+name = "vkr-urfu"
+version = "0.1.0"
+description = "vkr"
+readme = "README.md"
+requires-python = ">=3.13"
+authors = [
+    { name = "Alexandr Skvortsov", email = "alexskvorz@gmail.com" }
+]
+dependencies = [
+    "albumentations>=2.0.8",
+    "kaleido>=1.2.0",
+    "opencv-python>=4.13.0.92",
+    "plotly>=6.6.0",
+    "segmentation-models-pytorch>=0.5.0",
+    "transformers>=5.5.0",
+]
+
+[tool.ruff]
+line-length = 120
+indent-width = 4
+target-version = "py312"
+exclude = ["alembic"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+
+[tool.ruff.lint]
+extend-select = [
+    "E", "C", "F", "I", "N", "UP", "TRY", "FURB",
+    "PLW", "C4", "B", "RSE", "SIM", "C90",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.bandit]
+exclude_dirs = ["alembic", ".venv", "venv", "__pycache__"]
