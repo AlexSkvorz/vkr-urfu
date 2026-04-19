@@ -15,3 +15,9 @@ output_kfold/
 lora_newt/
 output_stage_2 (old)/
 output_learning_curve/
+models_old/
+models/
+models_stage_2/
+models_stage_2_old/
+models_stage_3/
+models_stage_3_old/
