@@ -1,5 +1,5 @@
 """
-evaluate.py — финальная оценка baseline-моделей сегментации на тестовой выборке.
+evaluate.py — финальная оценка baseline-моделей на фиксированной test-выборке.
 
 Поддерживаемые семейства моделей:
     1) checkpoint-модели:
@@ -20,17 +20,17 @@ evaluate.py — финальная оценка baseline-моделей сегм
     # Checkpoint-модели
     uv run python3 experiments/baseline/evaluate.py \
         --model-type checkpoint \
-        --checkpoint output/unetpp_efficientnet-b4_best.pt \
+        --checkpoint output/baseline/unetpp_efficientnet-b4_best.pt \
         --mode clean
 
     uv run python3 experiments/baseline/evaluate.py \
         --model-type checkpoint \
-        --checkpoint output/dinov3_frozen_linearhead_best.pt \
+        --checkpoint output/baseline/dinov3_frozen_linearhead_best.pt \
         --mode degradation
 
     uv run python3 experiments/baseline/evaluate.py \
         --model-type checkpoint \
-        --checkpoint output/segformer_nvidia_mit-b2_best.pt \
+        --checkpoint output/baseline/segformer_nvidia_mit-b2_best.pt \
         --mode tta
 
     # SAM 3
@@ -604,7 +604,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--checkpoint", type=Path, default=None, help="Чекпоинт для checkpoint-модели")
     parser.add_argument("--dataset-dir", type=Path, default=Path("dataset"))
-    parser.add_argument("--split-cache", type=Path, default=Path("output/split.json"))
+    parser.add_argument("--split-cache", type=Path, default=Path("output/baseline/split.json"))
     parser.add_argument("--mode", type=str, choices=["clean", "degradation", "tta"], default="clean")
     parser.add_argument("--img-size", type=int, default=None, help="Если не указан, для checkpoint берётся из ckpt")
     parser.add_argument(
@@ -613,7 +613,7 @@ def parse_args() -> argparse.Namespace:
         default=0.5,
         help="Порог бинаризации. Для checkpoint-моделей по умолчанию берётся из ckpt, для SAM3 — из аргумента.",
     )
-    parser.add_argument("--output-dir", type=Path, default=Path("output/results"))
+    parser.add_argument("--output-dir", type=Path, default=Path("output/baseline/results"))
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--sam3-checkpoint", type=str, default=DEFAULT_SAM3_CHECKPOINT)
     parser.add_argument("--sam3-prompt", type=str, default=DEFAULT_SAM3_PROMPT)

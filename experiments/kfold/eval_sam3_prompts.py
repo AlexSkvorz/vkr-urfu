@@ -2,8 +2,8 @@
 eval_sam3_text_zeroshot.py — оценка SAM 3 в text zero-shot режиме.
 
 Режимы:
-- single split: output/split.json
-- k-fold: output_kfold/kfold_splits.json
+- single split: output/baseline/split.json
+- k-fold: output/kfold/kfold_splits.json
 
 Что делает:
 - для каждого prompt прогоняет SAM 3 на тестовых изображениях
@@ -12,8 +12,8 @@ eval_sam3_text_zeroshot.py — оценка SAM 3 в text zero-shot режиме
 - сохраняет CSV
 
 Запуск:
-    uv run python3 models_stage_3/eval_sam3_text_zeroshot.py --split output/split.json
-    uv run python3 models_stage_3/eval_sam3_text_zeroshot.py --split output_kfold/kfold_splits.json --kfold
+    uv run python3 experiments/kfold/eval_sam3_prompts.py --split output/baseline/split.json
+    uv run python3 experiments/kfold/eval_sam3_prompts.py --split output/kfold/kfold_splits.json --kfold
 """
 
 from __future__ import annotations
@@ -220,7 +220,7 @@ def evaluate_sam3_on_samples(
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--split", type=Path, default=Path("output/split.json"))
+    parser.add_argument("--split", type=Path, default=Path("output/baseline/split.json"))
     parser.add_argument("--dataset-dir", type=Path, default=Path("dataset"))
     parser.add_argument(
         "--checkpoint",
@@ -387,7 +387,7 @@ def main():
         print(f"\nBEST PROMPT: {best['prompt']}")
         print(f"  Dice={best['dice_mean']:.4f}±{best['dice_std']:.4f} IoU={best['iou_mean']:.4f}±{best['iou_std']:.4f}")
 
-    csv_path = args.output_csv or Path("output/sam3_text_prompt_results_kfold.csv")
+    csv_path = args.output_csv or Path("output/kfold/results/sam3_text_prompt_results.csv")
     csv_path.parent.mkdir(parents=True, exist_ok=True)
 
     with open(csv_path, "w", newline="", encoding="utf-8") as f:

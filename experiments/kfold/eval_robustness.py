@@ -1,5 +1,5 @@
 """
-kfold_degtta_eval.py
+eval_robustness.py
 
 5-fold evaluation для top-3 методов:
     1) SegFormer
@@ -13,9 +13,9 @@ kfold_degtta_eval.py
     - tta_degradation
 
 Результаты:
-    output_kfold/results/kfold_degtta_results.csv
-    output_kfold/results/kfold_degtta_summary.csv
-    output_kfold/results/kfold_degtta_pvalues.csv
+    output/kfold/results/kfold_degtta_results.csv
+    output/kfold/results/kfold_degtta_summary.csv
+    output/kfold/results/kfold_degtta_pvalues.csv
 
 Важно:
 - SegFormer обучается 1 раз на каждый fold.
@@ -853,7 +853,7 @@ def evaluate_condition(
 def parse_args():
     p = argparse.ArgumentParser(description="K-fold degradation + TTA eval for top-3 models")
     p.add_argument("--dataset-dir", type=Path, default=Path("dataset"))
-    p.add_argument("--splits-path", type=Path, default=Path("output_kfold/kfold_splits.json"))
+    p.add_argument("--splits-path", type=Path, default=Path("output/kfold/kfold_splits.json"))
     p.add_argument("--n-folds", type=int, default=5)
     p.add_argument("--epochs", type=int, default=30)
     p.add_argument("--batch-size", type=int, default=4)
@@ -863,7 +863,7 @@ def parse_args():
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--threshold", type=float, default=0.5)
     p.add_argument("--box-pad-ratio", type=float, default=0.08)
-    p.add_argument("--output-dir", type=Path, default=Path("output_kfold"))
+    p.add_argument("--output-dir", type=Path, default=Path("output/kfold"))
     p.add_argument("--device", type=str, default="cuda")
     p.add_argument("--degradations", nargs="+", default=DEFAULT_DEGRADATIONS)
     p.add_argument("--force-retrain", action="store_true")

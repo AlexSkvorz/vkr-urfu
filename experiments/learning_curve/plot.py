@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Визуализация learning curve эксперимента.
+plot.py — визуализация learning curve эксперимента.
 
 Работает с unified CSV, который пишет experiments/learning_curve/train.py:
     output/learning_curve/learning_curve_results.csv
@@ -13,7 +13,7 @@
     uv run python3 experiments/learning_curve/plot.py
     uv run python3 experiments/learning_curve/plot.py \
         --csv-path output/learning_curve/learning_curve_results.csv \
-        --out-dir output/charts
+        --out-dir output/learning_curve/charts
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--out-dir",
         type=Path,
-        default=Path("output/charts"),
+        default=Path("output/learning_curve/charts"),
         help="Куда сохранить картинки",
     )
     return parser.parse_args()

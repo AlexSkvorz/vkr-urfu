@@ -11,9 +11,9 @@
 3. Heatmap изменения Dice при использовании TTA
 
 Запуск:
-    uv run python models_stage_3/gen_stage3_robustness_tta_charts.py \
-        --results-dir output_kfold/results \
-        --out-dir output/charts
+    uv run python3 experiments/kfold/plot_robustness.py \
+        --results-dir output/kfold/results \
+        --out-dir output/kfold/charts
 """
 
 from __future__ import annotations
@@ -261,8 +261,8 @@ def plot_tta_delta_heatmap(df: pd.DataFrame, out_dir: str):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--results-dir", default="output_kfold/results")
-    parser.add_argument("--out-dir", default="output/charts")
+    parser.add_argument("--results-dir", default="output/kfold/results")
+    parser.add_argument("--out-dir", default="output/kfold/charts")
     args = parser.parse_args()
 
     os.makedirs(args.out_dir, exist_ok=True)

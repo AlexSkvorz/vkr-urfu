@@ -7,9 +7,9 @@
 3. Heatmap разницы средних Dice между моделями
 
 Запуск:
-    uv run python models_stage_3/gen_stage3_kfold_charts_v2.py \
-        --results-dir output_kfold/results \
-        --out-dir output/charts
+    uv run python3 experiments/kfold/plot.py \
+        --results-dir output/kfold/results \
+        --out-dir output/kfold/charts
 """
 
 from __future__ import annotations
@@ -280,8 +280,8 @@ def plot_delta_dice_heatmap(summary_df: pd.DataFrame, out_dir: str):
 # ── Main ──────────────────────────────────────────────────────
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--results-dir", default="output_kfold/results")
-    parser.add_argument("--out-dir", default="output/charts")
+    parser.add_argument("--results-dir", default="output/kfold/results")
+    parser.add_argument("--out-dir", default="output/kfold/charts")
     args = parser.parse_args()
 
     os.makedirs(args.out_dir, exist_ok=True)

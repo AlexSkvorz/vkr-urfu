@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """
-kfold_eval.py — 5-fold кросс-валидация с t-критерием Стьюдента.
+eval.py — основной 5-fold эксперимент с т-критерием Стьюдента.
 
 Обучаемые: U-Net++, DeepLabV3+, SegFormer, DINOv3 (обучаются 5 раз каждая)
 Zero-shot: SAM 3 (text prompt, прогоняется на каждом fold test)
 
 Результаты:
-    output_kfold/results/kfold_results.csv      — Dice по каждому fold
-    output_kfold/results/kfold_summary.csv       — mean ± std
-    output_kfold/results/kfold_pvalues.csv       — попарные p-values (t-тест)
+    output/kfold/results/kfold_results.csv      — Dice по каждому fold
+    output/kfold/results/kfold_summary.csv       — mean ± std
+    output/kfold/results/kfold_pvalues.csv       — попарные p-values (t-тест)
 
 Запуск:
-    uv run python3 models_stage_3/kfold_eval.py
-    uv run python3 models_stage_3/kfold_eval.py --model segformer
-    uv run python3 models_stage_3/kfold_eval.py --model dinov3 --epochs 50
-    uv run python3 models_stage_3/kfold_eval.py --model sam3
-    uv run python3 models_stage_3/kfold_eval.py --n-folds 5 --epochs 30
+    uv run python3 experiments/kfold/eval.py
+    uv run python3 experiments/kfold/eval.py --model segformer
+    uv run python3 experiments/kfold/eval.py --model dinov3 --epochs 50
+    uv run python3 experiments/kfold/eval.py --model sam3
+    uv run python3 experiments/kfold/eval.py --n-folds 5 --epochs 30
 """
 
 from __future__ import annotations
@@ -646,7 +646,7 @@ def parse_args():
     p.add_argument("--img-size", type=int, default=512)
     p.add_argument("--num-workers", type=int, default=4)
     p.add_argument("--seed", type=int, default=42)
-    p.add_argument("--output-dir", type=Path, default=Path("output_kfold"))
+    p.add_argument("--output-dir", type=Path, default=Path("output/kfold"))
     p.add_argument("--device", type=str, default="cuda")
     return p.parse_args()
 

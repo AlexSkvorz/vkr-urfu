@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Подготовка split для learning curve эксперимента.
+make_split.py — подготовка split для learning curve эксперимента.
 
 Берёт исходный stage-2 split формата:
     - train
@@ -23,7 +23,7 @@
 Примеры запуска:
     uv run python3 experiments/learning_curve/make_split.py
     uv run python3 experiments/learning_curve/make_split.py \
-        --input-split "output_stage_2 (old)/split.json" \
+        --input-split output/stage2/split.json \
         --output-split output/learning_curve/learning_curve_split.json
 """
 
@@ -40,7 +40,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--input-split",
         type=Path,
-        default=Path("output_stage_2 (old)/split.json"),
+        default=Path("output/stage2/split.json"),
         help="Исходный stage-2 split.json с полями train/val/test/train_sources",
     )
     parser.add_argument(

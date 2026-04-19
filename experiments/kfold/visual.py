@@ -1,5 +1,5 @@
 """
-Визуальное сравнение top-3 моделей:
+visual.py — визуальное сравнение top-3 моделей:
 - SegFormer-B2
 - SAM 3 (текстовый промпт)
 - SAM 3 (геометрический промпт)
@@ -14,9 +14,9 @@
         Clean / Размытие / Низкий контраст / Гауссов шум
 
 Запуск:
-    uv run python models_stage_3/gen_stage3_top3_visual.py
-    uv run python models_stage_3/gen_stage3_top3_visual.py --image-idx 5
-    uv run python models_stage_3/gen_stage3_top3_visual.py --image-idx random
+    uv run python3 experiments/kfold/visual.py
+    uv run python3 experiments/kfold/visual.py --image-idx 5
+    uv run python3 experiments/kfold/visual.py --image-idx random
 """
 
 from __future__ import annotations
@@ -41,11 +41,11 @@ from transformers import SegformerForSemanticSegmentation
 sys.path.insert(0, str(Path("external/sam3").resolve()))
 
 # ── Настройки ─────────────────────────────────────────────────
-SPLIT_PATH = "output/split.json"
+SPLIT_PATH = "output/baseline/split.json"
 DATASET_DIR = "dataset"
 IMG_SIZE = 512
 
-SEGFORMER_CKPT = "output/segformer_nvidia_mit-b2_best.pt"
+SEGFORMER_CKPT = "output/baseline/segformer_nvidia_mit-b2_best.pt"
 SAM3_CKPT = "weights/sam3_modelscope/facebook/sam3/sam3.pt"
 SAM3_PROMPT = "the belly section of a newt"
 
@@ -418,7 +418,7 @@ def main():
     parser.add_argument("--image-idx", default="random")
     parser.add_argument("--split", default=SPLIT_PATH)
     parser.add_argument("--dataset-dir", default=DATASET_DIR)
-    parser.add_argument("--out-dir", default="output/charts")
+    parser.add_argument("--out-dir", default="output/kfold/charts")
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

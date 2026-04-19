@@ -73,13 +73,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("output"),
+        default=Path("output/baseline"),
         help="Папка для чекпоинтов и логов",
     )
     parser.add_argument(
         "--split-cache",
         type=Path,
-        default=Path("output/split.json"),
+        default=Path("output/baseline/split.json"),
         help="JSON с сохранённым train/val/test split",
     )
     return parser.parse_args()

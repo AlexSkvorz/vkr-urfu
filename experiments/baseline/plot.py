@@ -10,15 +10,15 @@
     # Только графики по CSV
     uv run python3 experiments/baseline/plot.py \
         --kind charts \
-        --results-dir output/results \
-        --out-dir output/charts
+        --results-dir output/baseline/results \
+        --out-dir output/baseline/charts
 
     # Только qualitative-сетка (по умолчанию SegFormer vs SAM3)
     uv run python3 experiments/baseline/plot.py \
         --kind qualitative \
         --dataset-dir dataset \
-        --split-cache output/split.json \
-        --out-dir output/charts \
+        --split-cache output/baseline/split.json \
+        --out-dir output/baseline/charts \
         --image-idx random
 
     # Всё сразу
@@ -129,10 +129,10 @@ def parse_args() -> argparse.Namespace:
         help="Что строить",
     )
 
-    parser.add_argument("--results-dir", type=Path, default=Path("output/results"))
-    parser.add_argument("--out-dir", type=Path, default=Path("output/charts"))
+    parser.add_argument("--results-dir", type=Path, default=Path("output/baseline/results"))
+    parser.add_argument("--out-dir", type=Path, default=Path("output/baseline/charts"))
     parser.add_argument("--dataset-dir", type=Path, default=Path("dataset"))
-    parser.add_argument("--split-cache", type=Path, default=Path("output/split.json"))
+    parser.add_argument("--split-cache", type=Path, default=Path("output/baseline/split.json"))
     parser.add_argument("--seed", type=int, default=17)
 
     parser.add_argument(
