@@ -1,15 +1,13 @@
 """
-Графики для этапа 3 (k-fold) — Plotly, улучшенная версия.
+Графики для основного stage-3 k-fold эксперимента.
 
 Строит:
 1. Столбчатую диаграмму Dice с доверительными интервалами CI95
 2. Heatmap статистической значимости (p < 0.05 / p >= 0.05)
 3. Heatmap разницы средних Dice между моделями
 
-Запуск:
-    uv run python3 experiments/kfold/plot.py \
-        --results-dir output/kfold/results \
-        --out-dir output/kfold/charts
+Пример запуска:
+    uv run python3 experiments/kfold/plot.py --results-dir output/kfold/results --out-dir output/kfold/charts
 """
 
 from __future__ import annotations
@@ -27,7 +25,9 @@ NAME_MAP = {
     "deeplabv3plus": "DeepLabV3+",
     "segformer": "SegFormer-B2",
     "dinov3": "DINOv3",
+    "dinov3_frozen_linearhead": "DINOv3",
     "sam3": "SAM 3 (текстовый промпт)",
+    "sam3_guided_box": "SAM 3 (геометрический промпт)",
     "sam3_segformer_guided_box": "SAM 3 (геометрический промпт)",
     "sam3_guided": "SAM 3 (геометрический промпт)",
 }
@@ -58,12 +58,7 @@ def nice(name: str) -> str:
 # ── Загрузка ──────────────────────────────────────────────────
 def load_summary(results_dir: str) -> pd.DataFrame:
     base_path = os.path.join(results_dir, "kfold_summary.csv")
-    guided_path = os.path.join(results_dir, "kfold_guided_summary.csv")
-
-    base_df = pd.read_csv(base_path)
-    guided_df = pd.read_csv(guided_path)
-
-    df = pd.concat([base_df, guided_df], ignore_index=True)
+    df = pd.read_csv(base_path)
     df["model"] = df["model"].map(nice)
     df["model"] = pd.Categorical(df["model"], MODEL_ORDER, ordered=True)
     df = df.sort_values("model").reset_index(drop=True)
@@ -72,12 +67,7 @@ def load_summary(results_dir: str) -> pd.DataFrame:
 
 def load_pvalues(results_dir: str) -> pd.DataFrame:
     base_path = os.path.join(results_dir, "kfold_pvalues.csv")
-    guided_path = os.path.join(results_dir, "kfold_guided_pvalues.csv")
-
-    base_df = pd.read_csv(base_path)
-    guided_df = pd.read_csv(guided_path)
-
-    df = pd.concat([base_df, guided_df], ignore_index=True)
+    df = pd.read_csv(base_path)
     df["model_1"] = df["model_1"].map(nice)
     df["model_2"] = df["model_2"].map(nice)
     return df

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 make_split.py — подготовка split для learning curve эксперимента.
 

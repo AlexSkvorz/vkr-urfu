@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Единый train entrypoint для learning curve эксперимента.
 

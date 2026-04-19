@@ -152,7 +152,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--left-checkpoint",
         type=Path,
-        default=Path("output/segformer_nvidia_mit-b2_best.pt"),
+        default=Path("output/baseline/segformer_nvidia_mit-b2_best.pt"),
         help="Checkpoint для левой модели, если left-model-type=checkpoint",
     )
     parser.add_argument(

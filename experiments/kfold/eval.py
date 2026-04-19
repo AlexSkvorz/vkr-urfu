@@ -1,21 +1,25 @@
-#!/usr/bin/env python3
 """
-eval.py — основной 5-fold эксперимент с т-критерием Стьюдента.
+Основной stage-3 k-fold протокол: 5-fold кросс-валидация с парными t-тестами.
 
-Обучаемые: U-Net++, DeepLabV3+, SegFormer, DINOv3 (обучаются 5 раз каждая)
-Zero-shot: SAM 3 (text prompt, прогоняется на каждом fold test)
+Сравниваются модели:
+- unetpp
+- deeplabv3plus
+- segformer
+- dinov3_frozen_linearhead
+- sam3
+- sam3_guided_box
 
 Результаты:
-    output/kfold/results/kfold_results.csv      — Dice по каждому fold
-    output/kfold/results/kfold_summary.csv       — mean ± std
-    output/kfold/results/kfold_pvalues.csv       — попарные p-values (t-тест)
+    output/kfold/results/kfold_results.csv
+    output/kfold/results/kfold_summary.csv
+    output/kfold/results/kfold_pvalues.csv
 
-Запуск:
+Примеры запуска:
     uv run python3 experiments/kfold/eval.py
     uv run python3 experiments/kfold/eval.py --model segformer
-    uv run python3 experiments/kfold/eval.py --model dinov3 --epochs 50
+    uv run python3 experiments/kfold/eval.py --model dinov3_frozen_linearhead --epochs 50
     uv run python3 experiments/kfold/eval.py --model sam3
-    uv run python3 experiments/kfold/eval.py --n-folds 5 --epochs 30
+    uv run python3 experiments/kfold/eval.py --model sam3_guided_box
 """
 
 from __future__ import annotations
@@ -51,9 +55,10 @@ sys.path.insert(0, str(Path("external/sam3").resolve()))
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".JPG", ".JPEG", ".PNG"}
 
-TRAINABLE_MODELS = ["unetpp", "deeplabv3plus", "segformer", "dinov3"]
-ZEROSHOT_MODELS = ["sam3"]
-ALL_MODELS = TRAINABLE_MODELS + ZEROSHOT_MODELS
+TRAINABLE_MODELS = ["unetpp", "deeplabv3plus", "segformer", "dinov3_frozen_linearhead"]
+SAM3_MODELS = ["sam3", "sam3_guided_box"]
+MODEL_ALIASES = {"dinov3": "dinov3_frozen_linearhead"}
+ALL_MODELS = TRAINABLE_MODELS + SAM3_MODELS
 
 DINOV3_BACKBONE_PATH = "weights/dinov3_modelscope/facebook/dinov3-vitb16-pretrain-lvd1689m"
 SAM3_CHECKPOINT = "weights/sam3_modelscope/facebook/sam3/sam3.pt"
@@ -390,7 +395,7 @@ def build_model(model_name, device, img_size=512):
         return SegformerForSemanticSegmentation.from_pretrained(
             "nvidia/segformer-b2-finetuned-ade-512-512", num_labels=1, ignore_mismatched_sizes=True
         ).to(device)
-    elif model_name == "dinov3":
+    elif model_name == "dinov3_frozen_linearhead":
         return DINOv3SegModel(DINOV3_BACKBONE_PATH).to(device)
     else:
         raise ValueError(f"Unknown: {model_name}")
@@ -403,7 +408,7 @@ def forward_logits(model, images, model_name, img_size):
         if logits.ndim == 3:
             logits = logits.unsqueeze(1)
         logits = F.interpolate(logits, size=(img_size, img_size), mode="bilinear", align_corners=False)
-    elif model_name == "dinov3":
+    elif model_name == "dinov3_frozen_linearhead":
         logits = model(images, out_size=img_size)
         if logits.ndim == 3:
             logits = logits.unsqueeze(1)
@@ -443,7 +448,7 @@ def train_fold(model_name, train_samples, val_samples, device, args):
     img_size = args.img_size
     model = build_model(model_name, device, img_size)
 
-    if model_name == "dinov3":
+    if model_name == "dinov3_frozen_linearhead":
         train_tf_raw, val_tf_raw = build_transforms_raw(img_size)
         collator = DinoCollator(model.processor)
         train_loader = DataLoader(
@@ -499,7 +504,7 @@ def train_fold(model_name, train_samples, val_samples, device, args):
 
     for epoch in range(1, args.epochs + 1):
         model.train()
-        if model_name == "dinov3":
+        if model_name == "dinov3_frozen_linearhead":
             model.backbone.eval()
 
         for batch in train_loader:
@@ -538,7 +543,7 @@ def train_fold(model_name, train_samples, val_samples, device, args):
 def evaluate_on_test(model, model_name, test_samples, device, img_size, threshold=0.5):
     results = []
 
-    if model_name == "dinov3":
+    if model_name == "dinov3_frozen_linearhead":
         processor = model.processor
         for image_path, points, _ in test_samples:
             with Image.open(image_path) as pil:
@@ -584,11 +589,11 @@ def evaluate_on_test(model, model_name, test_samples, device, img_size, threshol
 
 
 # ---------------------------------------------------------------------------
-# Zero-shot SAM 3
+# SAM 3 helpers
 # ---------------------------------------------------------------------------
 
 
-def evaluate_sam3_fold(test_samples, device):
+def build_sam3_processor(device):
     from sam3.model.sam3_image_processor import Sam3Processor
     from sam3.model_builder import build_sam3_image_model
 
@@ -596,29 +601,110 @@ def evaluate_sam3_fold(test_samples, device):
         checkpoint_path=SAM3_CHECKPOINT,
         load_from_HF=False,
     )
-    processor = Sam3Processor(model)
+    return Sam3Processor(model, device=str(device))
 
+
+def mask_to_box(mask: np.ndarray, pad_ratio: float = 0.08):
+    ys, xs = np.where(mask > 0)
+    if len(xs) == 0 or len(ys) == 0:
+        return None
+
+    x1, x2 = xs.min(), xs.max()
+    y1, y2 = ys.min(), ys.max()
+
+    h, w = mask.shape
+    bw = x2 - x1 + 1
+    bh = y2 - y1 + 1
+    pad_x = max(1, int(bw * pad_ratio))
+    pad_y = max(1, int(bh * pad_ratio))
+
+    x1 = max(0, int(x1 - pad_x))
+    y1 = max(0, int(y1 - pad_y))
+    x2 = min(w - 1, int(x2 + pad_x))
+    y2 = min(h - 1, int(y2 + pad_y))
+
+    box_w = x2 - x1 + 1
+    box_h = y2 - y1 + 1
+    cx = x1 + box_w / 2.0
+    cy = y1 + box_h / 2.0
+
+    return [float(cx / w), float(cy / h), float(box_w / w), float(box_h / h)]
+
+
+def evaluate_sam3_text_fold(test_samples, sam_processor, device):
     results = []
     for image_path, points, _ in test_samples:
         img = Image.open(image_path)
         img = ImageOps.exif_transpose(img)
-        img_np = np.array(img.convert("RGB"))
-        h, w = img_np.shape[:2]
+        h, w = img.size[1], img.size[0]
         gt_mask = make_mask_from_polygon(points, h, w).astype(np.float32)
 
-        with torch.autocast("cuda", dtype=torch.bfloat16):
-            state = processor.set_image(img)
-            output = processor.set_text_prompt(state=state, prompt=SAM3_PROMPT)
+        if device.type == "cuda":
+            with torch.autocast("cuda", dtype=torch.bfloat16):
+                state = sam_processor.set_image(img)
+                output = sam_processor.set_text_prompt(state=state, prompt=SAM3_PROMPT)
+        else:
+            state = sam_processor.set_image(img)
+            output = sam_processor.set_text_prompt(state=state, prompt=SAM3_PROMPT)
 
         masks = output["masks"]
         scores = output["scores"]
-
         if len(scores) == 0:
             results.append((0.0, 0.0))
             continue
 
         best_idx = scores.argmax().item()
-        pred = masks[best_idx, 0].cpu().numpy()
+        pred = masks[best_idx, 0].detach().cpu().numpy()
+        pred_binary = (pred > 0.5).astype(np.float32)
+        if pred_binary.shape != gt_mask.shape:
+            pred_binary = cv2.resize(pred_binary, (w, h), interpolation=cv2.INTER_NEAREST)
+
+        gt_t = torch.from_numpy(gt_mask).unsqueeze(0).unsqueeze(0)
+        pred_t = torch.from_numpy(pred_binary).unsqueeze(0).unsqueeze(0)
+        results.append((dice_score(pred_t, gt_t), iou_score(pred_t, gt_t)))
+
+    return results
+
+
+def evaluate_sam3_guided_fold(test_samples, segformer_model, sam_processor, device, img_size, threshold=0.5, box_pad_ratio=0.08):
+    results = []
+    val_tf = build_transforms(img_size)[1]
+
+    for image_path, points, _ in test_samples:
+        with Image.open(image_path) as pil:
+            image_np = np.array(ImageOps.exif_transpose(pil).convert("RGB"))
+
+        h, w = image_np.shape[:2]
+        gt_mask = make_mask_from_polygon(points, h, w).astype(np.float32)
+
+        aug = val_tf(image=image_np)
+        input_tensor = aug["image"].unsqueeze(0).to(device)
+        with torch.no_grad():
+            logits = forward_logits(segformer_model, input_tensor, "segformer", img_size)
+            helper_mask = (torch.sigmoid(logits) > threshold).float()[0, 0].cpu().numpy()
+        helper_mask = cv2.resize(helper_mask, (w, h), interpolation=cv2.INTER_NEAREST).astype(np.uint8)
+        box = mask_to_box(helper_mask, pad_ratio=box_pad_ratio)
+        if box is None:
+            results.append((0.0, 0.0))
+            continue
+
+        pil_img = Image.fromarray(image_np)
+        if device.type == "cuda":
+            with torch.autocast("cuda", dtype=torch.bfloat16):
+                state = sam_processor.set_image(pil_img)
+                output = sam_processor.add_geometric_prompt(box=box, label=True, state=state)
+        else:
+            state = sam_processor.set_image(pil_img)
+            output = sam_processor.add_geometric_prompt(box=box, label=True, state=state)
+
+        masks = output["masks"]
+        scores = output["scores"]
+        if len(scores) == 0:
+            results.append((0.0, 0.0))
+            continue
+
+        best_idx = scores.argmax().item()
+        pred = masks[best_idx, 0].detach().cpu().numpy()
         pred_binary = (pred > 0.5).astype(np.float32)
         if pred_binary.shape != gt_mask.shape:
             pred_binary = cv2.resize(pred_binary, (w, h), interpolation=cv2.INTER_NEAREST)
@@ -651,6 +737,13 @@ def parse_args():
     return p.parse_args()
 
 
+
+def normalize_model_name(model_name: str) -> str:
+    model_name = model_name.lower()
+    return MODEL_ALIASES.get(model_name, model_name)
+
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -665,7 +758,9 @@ def main():
     random.seed(args.seed)
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
-    torch.cuda.manual_seed_all(args.seed)
+    
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
 
     print("Загрузка данных...")
     all_samples = collect_manual_samples(args.dataset_dir)
@@ -681,14 +776,17 @@ def main():
     with open(args.output_dir / "kfold_splits.json", "w") as f:
         json.dump(splits_data, f, indent=2)
 
-    if args.model == "all":
+    requested_model = normalize_model_name(args.model)
+
+    if requested_model == "all":
         models_to_run = ALL_MODELS
-    elif args.model == "trainable":
+    elif requested_model == "trainable":
         models_to_run = TRAINABLE_MODELS
-    elif args.model in ALL_MODELS:
-        models_to_run = [args.model]
+    elif requested_model in ALL_MODELS:
+        models_to_run = [requested_model]
     else:
-        raise ValueError(f"Unknown model: {args.model}. Available: {ALL_MODELS}")
+        available = ALL_MODELS + sorted(MODEL_ALIASES.keys())
+        raise ValueError(f"Unknown model: {args.model}. Available: {available}")
 
     # Загружаем существующие результаты
     csv_path = results_dir / "kfold_results.csv"
@@ -733,36 +831,54 @@ def main():
         )
         print(f"  Val: {len(val_samples)}, Test: {len(test_samples)}")
 
+        need_segformer_helper = any(m in models_to_run for m in ["segformer", "sam3_guided_box"])
+        segformer_helper = None
+        sam_processor = None
+
+        if need_segformer_helper:
+            segformer_helper, best_val_dice = train_fold("segformer", train_with_extra, val_samples, device, args)
+            print(f"    Helper SegFormer best val Dice: {best_val_dice:.4f}")
+
+        if any(m in models_to_run for m in SAM3_MODELS):
+            sam_processor = build_sam3_processor(device)
+
         for model_name in models_to_run:
             print(f"\n  --- {model_name} ---")
 
-            if model_name in ZEROSHOT_MODELS:
-                if model_name == "sam3":
-                    per_image = evaluate_sam3_fold(test_samples, device)
-                else:
-                    continue
+            if model_name == "segformer":
+                if segformer_helper is None:
+                    raise RuntimeError("SegFormer helper was not initialized")
+                per_image = evaluate_on_test(segformer_helper, model_name, test_samples, device, args.img_size)
 
-                if per_image is None:
-                    continue
+            elif model_name == "sam3":
+                if sam_processor is None:
+                    raise RuntimeError("SAM3 processor was not initialized")
+                per_image = evaluate_sam3_text_fold(test_samples, sam_processor, device)
 
-                dice_vals = [d for d, _ in per_image]
-                iou_vals = [i for _, i in per_image]
-                mean_dice = np.mean(dice_vals)
-                mean_iou = np.mean(iou_vals)
+            elif model_name == "sam3_guided_box":
+                if sam_processor is None or segformer_helper is None:
+                    raise RuntimeError("Guided SAM3 requires SAM3 processor and fold-trained SegFormer helper")
+                per_image = evaluate_sam3_guided_fold(
+                    test_samples=test_samples,
+                    segformer_model=segformer_helper,
+                    sam_processor=sam_processor,
+                    device=device,
+                    img_size=args.img_size,
+                    threshold=0.5,
+                    box_pad_ratio=0.08,
+                )
 
             else:
                 model, best_val_dice = train_fold(model_name, train_with_extra, val_samples, device, args)
                 print(f"    Best val Dice: {best_val_dice:.4f}")
-
                 per_image = evaluate_on_test(model, model_name, test_samples, device, args.img_size)
-
-                dice_vals = [d for d, _ in per_image]
-                iou_vals = [i for _, i in per_image]
-                mean_dice = np.mean(dice_vals)
-                mean_iou = np.mean(iou_vals)
-
                 del model
                 torch.cuda.empty_cache()
+
+            dice_vals = [d for d, _ in per_image]
+            iou_vals = [i for _, i in per_image]
+            mean_dice = np.mean(dice_vals)
+            mean_iou = np.mean(iou_vals)
 
             fold_results_dice[model_name].append(mean_dice)
             fold_results_iou[model_name].append(mean_iou)
@@ -778,6 +894,12 @@ def main():
                     "n_test": len(test_samples),
                 }
             )
+
+        if segformer_helper is not None:
+            del segformer_helper
+        if sam_processor is not None:
+            del sam_processor
+        torch.cuda.empty_cache()
 
     # Объединяем с существующими
     combined_rows = [r for r in existing_rows if r["model"] not in set(m for m in models_to_run)]

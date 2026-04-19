@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 plot.py — визуализация learning curve эксперимента.
 
