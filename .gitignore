@@ -8,3 +8,10 @@ dataset/
 figures/
 output/
 mobile_sam_weights/
+local_services/
+weights/
+external/
+output_kfold/
+lora_newt/
+output_stage_2 (old)/
+output_learning_curve/
